@@ -1,11 +1,11 @@
 # Crée une release GitHub pour chaque APK ajouté dans le dossier apks/.
-# Nom de fichier attendu : <packageName>_<versionCode>.apk (lu par le catalogue Storly).
+# Noms attendus : <packageName>_<versionCode>.apk et, en option, <packageName>_<versionCode>_icon.png.
 name: Publier les releases
 
 on:
   push:
     branches: [main]
-    paths: ['apks/*.apk']
+    paths: ['apks/*']
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Liste les APK ajoutés dans le dernier commit
-          for apk in $(git show --name-only --format= HEAD -- 'apks/*.apk'); do
-            base=$(basename "$apk" .apk)      # ex. com.daly64.storly_7
+          # Liste les APK et icônes ajoutés dans le dernier commit
+          for apk in $(git show --name-only --format= HEAD -- 'apks/*.apk' 'apks/*_icon.png'); do
+            base=$(basename "$apk")
+            base=${base%.apk}                 # ex. com.daly64.storly_7
+            base=${base%_icon.png}            # ex. com.daly64.storly_7 (pour une icône)
             pkg=${base%_*}                    # ex. com.daly64.storly
             code=${base##*_}                  # ex. 7
             last=${pkg##*.}                   # ex. storly
