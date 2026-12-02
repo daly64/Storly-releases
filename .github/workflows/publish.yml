@@ -1,0 +1,37 @@
+# Crée une release GitHub pour chaque APK ajouté dans le dossier apks/.
+# Nom de fichier attendu : <packageName>_<versionCode>.apk (lu par le catalogue Storly).
+name: Publier les releases
+
+on:
+  push:
+    branches: [main]
+    paths: ['apks/*.apk']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Créer ou mettre à jour la release de chaque APK ajouté
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Liste les APK ajoutés dans le dernier commit
+          for apk in $(git show --name-only --format= HEAD -- 'apks/*.apk'); do
+            base=$(basename "$apk" .apk)      # ex. com.daly64.storly_7
+            pkg=${base%_*}                    # ex. com.daly64.storly
+            code=${base##*_}                  # ex. 7
+            last=${pkg##*.}                   # ex. storly
+            name="$(echo "${last:0:1}" | tr '[:lower:]' '[:upper:]')${last:1}"
+            tag="${last}-${code}"             # ex. storly-7 (unique par app et par version)
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+              || gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$name" --notes "$pkg, version code $code"
+            gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          done
